@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Try EO-FitRAG</title>
+<style>
+:root{
+  --ink:#10202e; --muted:#5d6a76; --line:#d5e0e8; --surface:#ffffff;
+  --navy:#123f69; --blue:#1f73c9; --cyan:#1b9bc1; --teal:#128a80;
+  --green:#2d9b4f; --leaf:#4cae58; --purple:#7650b5; --orange:#db8513;
+  --red:#c84c4c; --soil:#9a6a45; --ice:#6bb6cf;
+}
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,Helvetica,sans-serif;color:var(--ink);background:
+  radial-gradient(circle at 12% 15%,rgba(76,174,88,.14),transparent 22%),
+  radial-gradient(circle at 86% 10%,rgba(31,115,201,.16),transparent 24%),
+  radial-gradient(circle at 76% 92%,rgba(154,106,69,.11),transparent 20%),
+  linear-gradient(180deg,#eef7fa 0%,#f7fbfc 52%,#edf6f8 100%)}
+.app{max-width:1180px;margin:0 auto;padding:12px}
+.hero{
+  position:relative;overflow:hidden;border-radius:18px;min-height:154px;
+  background:linear-gradient(115deg,rgba(5,37,66,.96),rgba(9,74,104,.90) 54%,rgba(13,112,114,.78));
+  color:white;border:1px solid rgba(255,255,255,.18);box-shadow:0 10px 24px rgba(17,52,75,.15)
+}
+.hero-art{position:absolute;inset:0;width:100%;height:100%;opacity:.62;pointer-events:none}
+.hero-copy{position:relative;z-index:2;padding:20px 22px 18px;max-width:720px}
+.hero h1{margin:0;font-size:29px;letter-spacing:-.02em}
+.hero p{margin:7px 0 0;font-size:13px;line-height:1.5;color:rgba(255,255,255,.90)}
+
+.chooser{display:grid;grid-template-columns:1.35fr 1fr .9fr;gap:10px;margin-top:10px}
+.choice-group{background:rgba(255,255,255,.97);border:1px solid var(--line);border-radius:13px;padding:11px;box-shadow:0 4px 12px rgba(18,63,105,.05)}
+.choice-group h2{font-size:12px;margin:0 0 8px;text-transform:uppercase;letter-spacing:.05em;color:var(--navy)}
+.options{display:flex;flex-wrap:wrap;gap:6px}
+.choice{border:1px solid #bccad5;background:#fff;color:#20303f;border-radius:8px;padding:8px 10px;min-height:38px;cursor:pointer;font-size:12px;font-weight:700;transition:.14s ease}
+.choice:hover{transform:translateY(-1px)}
+.choice.active{color:#fff;border-color:var(--c);background:var(--c);box-shadow:0 3px 8px rgba(18,63,105,.14)}
+.choice:focus{outline:3px solid rgba(31,115,201,.18);outline-offset:2px}
+
+.story{display:grid;grid-template-columns:repeat(5,1fr);gap:9px;margin-top:10px;align-items:stretch}
+.step{position:relative;border:2px solid var(--line);border-radius:13px;padding:10px;background:#fff;min-height:138px;box-shadow:0 4px 12px rgba(18,63,105,.045)}
+.step:not(:last-child)::after{content:"";position:absolute;right:-10px;top:50%;width:10px;height:2px;background:#8fa0ad}
+.step:not(:last-child)::before{content:"";position:absolute;right:-10px;top:calc(50% - 4px);border-left:6px solid #8fa0ad;border-top:4px solid transparent;border-bottom:4px solid transparent}
+.kicker{font-size:9px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:800}
+.step h3{font-size:14px;margin:4px 0 6px;color:var(--ink)}
+.value{font-size:11.5px;line-height:1.4;color:#2d3a45}
+.route{border-color:#8f6dc4;background:#fbf9ff}.retrieve{border-color:#34a8a0;background:#f3fbfa}.checks{border-color:#e8a53f;background:#fffaf2}.verify{border-color:#4b8fd0;background:#f5f9fe}.outcome{border-color:#55ab66;background:#f4fbf5}
+
+.result-grid{display:grid;grid-template-columns:1.25fr .75fr;gap:10px;margin-top:10px;margin-bottom:4px}
+.card{background:rgba(255,255,255,.97);border:1px solid var(--line);border-radius:13px;padding:12px;box-shadow:0 4px 12px rgba(18,63,105,.045)}
+.card h2{margin:0 0 8px;font-size:15px;color:var(--navy)}
+.checklist{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.check{display:flex;gap:7px;align-items:flex-start;background:#fdfefe;border:1px solid #e1e8ee;border-radius:9px;padding:8px}
+.icon{font-weight:800;min-width:16px}.good{color:var(--green)}.warn{color:var(--orange)}.bad{color:var(--red)}
+.check strong{font-size:11.5px}.meta{font-size:10.5px;color:var(--muted);line-height:1.35;margin-top:2px}
+.outcome-box{border-left:5px solid var(--green);background:#fff;border-radius:9px;padding:10px}.outcome-box.warn{border-color:var(--orange)}.outcome-box.bad{border-color:var(--red)}
+.big{font-size:19px;font-weight:800;margin-bottom:5px}.decision-body{font-size:11.5px;line-height:1.4}
+
+@media(max-width:900px){
+  .chooser{grid-template-columns:1fr}
+  .story{grid-template-columns:1fr}
+  .step:not(:last-child)::after,.step:not(:last-child)::before{display:none}
+  .result-grid{grid-template-columns:1fr}
+  .checklist{grid-template-columns:1fr}
+  .hero-copy{max-width:none}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <section class="hero" aria-label="Earth observation interactive demo">
+    <svg class="hero-art" viewBox="0 0 1200 220" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <defs>
+        <radialGradient id="earthGlow" cx="42%" cy="46%" r="60%"><stop offset="0" stop-color="#8be0ea"/><stop offset=".58" stop-color="#318fbd"/><stop offset="1" stop-color="#123f69"/></radialGradient>
+        <linearGradient id="land" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8fd06d"/><stop offset="1" stop-color="#2f8f52"/></linearGradient>
+        <linearGradient id="sea" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#50b8db"/><stop offset="1" stop-color="#1f6fa0"/></linearGradient>
+      </defs>
+      <circle cx="1022" cy="171" r="133" fill="url(#earthGlow)" opacity=".92"/>
+      <path d="M925 109c31-28 77-35 106-12 19 15 24 36 45 49 20 12 46 13 62 31-8 23-29 46-57 61-25-8-47-24-60-46-11-18-34-17-52-26-25-12-47-32-44-57z" fill="url(#land)" opacity=".95"/>
+      <path d="M916 188c30-17 59-19 87-8 25 10 44 29 70 39-31 29-75 46-121 47-22-20-34-46-36-78z" fill="#4aae67" opacity=".78"/>
+      <path d="M1046 72c22 9 39 22 50 39-22 2-42-1-61-10-16-7-34-19-46-33 18-5 37-3 57 4z" fill="#79c96b" opacity=".66"/>
+      <path d="M907 175c56-24 119-22 183 5" fill="none" stroke="rgba(255,255,255,.23)" stroke-width="2"/>
+      <ellipse cx="1022" cy="171" rx="198" ry="72" fill="none" stroke="white" stroke-opacity=".34" stroke-width="2" transform="rotate(-18 1022 171)"/>
+      <ellipse cx="1022" cy="171" rx="226" ry="97" fill="none" stroke="white" stroke-opacity=".17" stroke-width="2" transform="rotate(17 1022 171)"/>
+      <g transform="translate(760 48) rotate(-8)">
+        <rect x="0" y="13" width="62" height="34" rx="5" fill="#eef5f8" stroke="#9fc1d5"/>
+        <rect x="-76" y="7" width="66" height="46" rx="2" fill="#2f80b8" stroke="#9fc1d5"/>
+        <path d="M-65 7v46M-54 7v46M-43 7v46M-32 7v46M-21 7v46" stroke="#9fd0ef" stroke-width="1"/>
+        <rect x="72" y="7" width="66" height="46" rx="2" fill="#2f80b8" stroke="#9fc1d5"/>
+        <path d="M83 7v46M94 7v46M105 7v46M116 7v46M127 7v46" stroke="#9fd0ef" stroke-width="1"/>
+        <circle cx="31" cy="30" r="8" fill="#93bcd2"/>
+        <path d="M31 38l15 25H16z" fill="#dfeaf0" stroke="#9fc1d5"/>
+        <path d="M31 13V-4" stroke="#e8f4fa" stroke-width="2"/><circle cx="31" cy="-7" r="3" fill="#e8f4fa"/>
+      </g>
+      <path d="M120 170c76-23 141-20 211-2 66 16 138 34 210 17 85-19 135-55 217-60" fill="none" stroke="#74d1cf" stroke-opacity=".30" stroke-width="4"/>
+      <path d="M88 188c64-20 129-16 185-2 61 15 124 39 194 32 64-7 121-33 174-56" fill="none" stroke="#76c977" stroke-opacity=".25" stroke-width="4"/>
+      <g opacity=".18">
+        <circle cx="210" cy="54" r="2.2" fill="white"/><circle cx="268" cy="30" r="1.6" fill="white"/><circle cx="340" cy="68" r="1.8" fill="white"/><circle cx="622" cy="34" r="1.7" fill="white"/><circle cx="690" cy="90" r="1.4" fill="white"/>
+      </g>
+    </svg>
+    <div class="hero-copy">
+      <h1>Try EO-FitRAG</h1>
+      <p>Select an Earth-observation application, the dominant scientific requirement, and the evidence condition. The decision path updates to show routing, retrieval, deterministic checks, verification, confidence, and recommendation or abstention.</p>
+    </div>
+  </section>
+
+  <div class="chooser">
+    <section class="choice-group">
+      <h2>Application</h2>
+      <div class="options" id="appChoices">
+        <button type="button" class="choice active" style="--c:#2d9b4f" data-value="vegetation">Vegetation</button>
+        <button type="button" class="choice" style="--c:#1f73c9" data-value="water">Water quality</button>
+        <button type="button" class="choice" style="--c:#8d6a3f" data-value="landcover">Land cover</button>
+        <button type="button" class="choice" style="--c:#9a6a45" data-value="soil">Soil / land surface</button>
+        <button type="button" class="choice" style="--c:#7650b5" data-value="continuity">Temporal continuity</button>
+        <button type="button" class="choice" style="--c:#db8513" data-value="cross">Cross-sensor validation</button>
+        <button type="button" class="choice" style="--c:#1b9bc1" data-value="coastal">Coastal / ocean color</button>
+        <button type="button" class="choice" style="--c:#c84c4c" data-value="disaster">Disaster response</button>
+      </div>
+    </section>
+
+    <section class="choice-group">
+      <h2>Primary requirement</h2>
+      <div class="options" id="priorityChoices">
+        <button type="button" class="choice active" style="--c:#1f73c9" data-value="spatial">Spatial detail</button>
+        <button type="button" class="choice" style="--c:#7650b5" data-value="temporal">Frequent observations</button>
+        <button type="button" class="choice" style="--c:#db8513" data-value="harmonization">Harmonization</button>
+        <button type="button" class="choice" style="--c:#2d9b4f" data-value="validation">Validation evidence</button>
+      </div>
+    </section>
+
+    <section class="choice-group">
+      <h2>Evidence condition</h2>
+      <div class="options" id="evidenceChoices">
+        <button type="button" class="choice active" style="--c:#2d9b4f" data-value="strong">Sufficient</button>
+        <button type="button" class="choice" style="--c:#db8513" data-value="partial">Partial / mixed</button>
+        <button type="button" class="choice" style="--c:#c84c4c" data-value="weak">Insufficient</button>
+      </div>
+    </section>
+  </div>
+
+  <div class="story">
+    <div class="step route"><div class="kicker">1 · Route</div><h3>Domain Routing</h3><div class="value" id="routeText"></div></div>
+    <div class="step retrieve"><div class="kicker">2 · Retrieve</div><h3>Evidence Retrieval</h3><div class="value" id="retrieveText"></div></div>
+    <div class="step checks"><div class="kicker">3 · Evaluate</div><h3>Deterministic Checks</h3><div class="value" id="checkText"></div></div>
+    <div class="step verify"><div class="kicker">4 · Verify</div><h3>Evidence Verification</h3><div class="value" id="verifyText"></div></div>
+    <div class="step outcome" id="outcomeStep"><div class="kicker">5 · Decide</div><h3>Outcome</h3><div class="value" id="outcomeText"></div></div>
+  </div>
+
+  <div class="result-grid">
+    <section class="card">
+      <h2>Scientific checks</h2>
+      <div class="checklist" id="checklist"></div>
+    </section>
+    <aside class="card">
+      <h2>Decision</h2>
+      <div class="outcome-box" id="decisionBox">
+        <div class="big" id="decisionTitle"></div>
+        <div class="decision-body" id="decisionBody"></div>
+      </div>
+      <div class="meta" id="confidenceText" style="margin-top:8px"></div>
+    </aside>
+  </div>
+</div>
+
+<script>
+const state={app:"vegetation",priority:"spatial",evidence:"strong"};
+const appNames={vegetation:"vegetation monitoring",water:"water-quality monitoring",landcover:"land-cover mapping",soil:"soil / land-surface analysis",continuity:"temporal continuity assessment",cross:"cross-sensor validation",coastal:"coastal / ocean-color monitoring",disaster:"disaster response"};
+const appRouteText={
+  vegetation:"Vegetation / land-monitoring branch: canopy, crop, land-surface, and spectral suitability.",
+  water:"Aquatic branch: water-quality variables, correction needs, and water-specific validation.",
+  landcover:"Land-cover branch: class separability, spatial detail, seasonal timing, and mapping evidence.",
+  soil:"Soil / land-surface branch: reflectance, surface condition, bare-soil visibility, and preprocessing.",
+  continuity:"Continuity branch: temporal overlap, revisit, study-period coverage, and cross-mission consistency.",
+  cross:"Cross-sensor branch: calibration, harmonization, validation reports, and residual differences.",
+  coastal:"Coastal / ocean-color branch: aquatic optics, atmospheric correction, and nearshore product fitness.",
+  disaster:"Hazard / disaster branch: rapid access, revisit, spatial detail, latency, and operational evidence."
+};
+const appRetrieveText={
+  vegetation:"Product guides, band characteristics, revisit, preprocessing, harmonization, and validation reports.",
+  water:"Aquatic documentation, spectral suitability, atmospheric correction, algorithm guides, and validation evidence.",
+  landcover:"Land-cover documentation, classification guidance, spatial-resolution evidence, QA notes, and validation material.",
+  soil:"Soil and land-surface documentation, spectral guidance, preprocessing needs, coverage, and validation evidence.",
+  continuity:"Mission overlap, revisit frequency, time-series coverage, consistency evidence, and continuity guidance.",
+  cross:"Sensor specifications, harmonization guidance, calibration/validation reports, and comparison evidence.",
+  coastal:"Coastal / ocean-color documentation, band suitability, correction guidance, and validation evidence.",
+  disaster:"Rapid-response documentation, revisit, latency, spatial resolution, and uncertainty guidance."
+};
+const priorityCheck={
+  spatial:["Spatial suitability","Resolution and coverage versus the application's spatial need."],
+  temporal:["Temporal suitability","Revisit, continuity, and study-period coverage."],
+  harmonization:["Harmonization feasibility","Sensor differences, preprocessing consistency, and compatibility."],
+  validation:["Validation support","Validation, uncertainty, and performance evidence for the application."]
+};
+function bind(groupId,key){const buttons=[...document.querySelectorAll("#"+groupId+" .choice")];buttons.forEach(btn=>btn.addEventListener("click",()=>{state[key]=btn.dataset.value;buttons.forEach(b=>b.classList.remove("active"));btn.classList.add("active");render();}));}
+function render(){
+  const {app,priority,evidence}=state;
+  document.getElementById("routeText").textContent=appRouteText[app];
+  document.getElementById("retrieveText").textContent=appRetrieveText[app];
+  const chk=priorityCheck[priority];
+  const st=evidence==="strong"?"Pass":evidence==="partial"?"Conditional":"Insufficient";
+  document.getElementById("checkText").textContent=chk[0]+": "+st+". "+chk[1];
+  document.getElementById("verifyText").textContent={strong:"Evidence is relevant, sufficient, and internally consistent for this use case.",partial:"Evidence is usable but mixed or incomplete; gaps and caveats must be surfaced.",weak:"Evidence is insufficient for a scientifically defensible recommendation."}[evidence];
+  let outcome,body,confidence,cls,color,bg;
+  if(evidence==="strong"){outcome="Recommend";body="Return a suitable or conditionally suitable EO product with supporting evidence, harmonization notes, validation guidance, and caveats.";confidence="High";cls="";color="#2d9b4f";bg="#f4fbf5";}
+  else if(evidence==="partial"){outcome="Conditional recommendation";body="Provide the best-supported option, state evidence gaps, and flag additional preprocessing or validation needs.";confidence="Medium";cls="warn";color="#db8513";bg="#fff9f1";}
+  else{outcome="Abstain";body="Do not issue an unsupported recommendation. Retrieve more evidence, refine the query, or request additional application details.";confidence="Low";cls="bad";color="#c84c4c";bg="#fff5f5";}
+  document.getElementById("outcomeText").textContent=outcome;
+  const step=document.getElementById("outcomeStep");step.style.borderColor=color;step.style.background=bg;
+  const checks=[["Product fit","Spatial, temporal, spectral, and application requirements."],["Preprocessing","Correction, masking, gridding, and other preprocessing needs."],["Harmonization","Cross-sensor compatibility and harmonization when applicable."],["Validation","Validation evidence and uncertainty for the selected application."],["Evidence sufficiency","Whether retrieved evidence is sufficient to support the recommendation."]];
+  const list=document.getElementById("checklist");list.innerHTML="";
+  checks.forEach((c,idx)=>{let symbol="✓",cc="good";if(evidence==="partial"&&idx>=3){symbol="△";cc="warn"}if(evidence==="weak"&&idx>=2){symbol="×";cc="bad"}const row=document.createElement("div");row.className="check";row.innerHTML='<span class="icon '+cc+'">'+symbol+'</span><div><strong>'+c[0]+'</strong><div class="meta">'+c[1]+'</div></div>';list.appendChild(row);});
+  const box=document.getElementById("decisionBox");box.className="outcome-box "+cls;document.getElementById("decisionTitle").textContent=outcome;document.getElementById("decisionBody").textContent=body;document.getElementById("confidenceText").textContent="Confidence: "+confidence+" · Application: "+appNames[app];
+}
+bind("appChoices","app");bind("priorityChoices","priority");bind("evidenceChoices","evidence");render();
+</script>
+</body>
+</html>
